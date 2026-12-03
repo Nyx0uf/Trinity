@@ -35,7 +35,7 @@ xcodebuild -project Trinity.xcodeproj -scheme TrinityPreview \
 open .build/Build/Products/Release/TrinityPreview.app
 ```
 
-In the preview app, use **Trinity Options…** (⌘,) for tuning and **View → Enter Full Screen** (⌃⌘F) to evaluate fullscreen performance.
+In the preview app, use **View → Show Settings** (⌥⌘I) to open the settings drawer, which applies and saves changes live, and **View → Enter Full Screen** (⌃⌘F) to evaluate fullscreen performance.
 
 Use **File → Save Screenshot** (⌘S) to save the digital rain as a PNG on the Desktop.
 
