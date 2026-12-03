@@ -2,7 +2,7 @@ import AppKit
 
 /// Options window editing a draft configuration with its own live preview.
 ///
-/// Used as a sheet by both the preview app and the screensaver. Apply passes the validated draft
+/// Used as the screensaver's configure sheet. Apply passes the validated draft
 /// to the completion, Cancel passes nil, and Restore Defaults only resets the draft. The owner saves.
 @MainActor
 final class TrinityOptionsController: NSWindowController {
@@ -10,12 +10,8 @@ final class TrinityOptionsController: NSWindowController {
 	private var draft: TrinityConfiguration
 	/// Live preview of `draft`, running from creation until the window closes.
 	private let preview: TrinityMetalView
-	/// One slider per `TrinityParameter.all` entry, in the same order; each slider's tag is its index.
-	private var sliders: [NSSlider] = []
-	/// Value labels matching `sliders`.
-	private var values: [NSTextField] = []
-	/// Frame-rate policy pop-up; item indices are `TrinityFrameRate` raw values.
-	private let frameRate = NSPopUpButton()
+	/// Sliders and frame-rate pop-up editing `draft`.
+	private let settings: TrinitySettingsView
 	/// Called once when the window closes; released afterwards so it cannot run twice.
 	private var completion: ((TrinityConfiguration?) -> Void)?
 
@@ -28,6 +24,7 @@ final class TrinityOptionsController: NSWindowController {
 	) {
 		draft = configuration
 		preview = TrinityMetalView(frame: .zero, configuration: configuration, context: context)
+		settings = TrinitySettingsView(configuration: configuration, layout: .rows)
 		self.completion = completion
 		let window = NSWindow(
 			contentRect: NSRect(x: 0, y: 0, width: 760, height: 640),
@@ -38,14 +35,17 @@ final class TrinityOptionsController: NSWindowController {
 		window.title = String(localized: .optionsWindowTitle)
 		super.init(window: window)
 		buildContent()
-		refreshControls()
+		settings.onChange = { [weak self] configuration in
+			self?.draft = configuration
+			self?.preview.configuration = configuration
+		}
 		preview.start()
 	}
 
 	/// Not supported: the controller is always created in code.
 	required init?(coder: NSCoder) { nil }
 
-	/// Lays out the heading, preview, one slider row per parameter, the frame-rate pop-up and the buttons.
+	/// Lays out the heading, preview, settings controls and buttons.
 	private func buildContent() {
 		guard let content = window?.contentView else { return }
 
@@ -68,37 +68,7 @@ final class TrinityOptionsController: NSWindowController {
 		outer.addArrangedSubview(preview)
 		preview.heightAnchor.constraint(equalToConstant: 160).isActive = true
 		preview.widthAnchor.constraint(equalTo: outer.widthAnchor, constant: -48).isActive = true
-		for (index, parameter) in TrinityParameter.all.enumerated() {
-			let name = String(localized: parameter.title)
-			let label = NSTextField(labelWithString: name)
-			label.widthAnchor.constraint(equalToConstant: 150).isActive = true
-			let slider = NSSlider(
-				value: 0,
-				minValue: parameter.range.lowerBound,
-				maxValue: parameter.range.upperBound,
-				target: self,
-				action: #selector(sliderChanged(_:))
-			)
-			slider.tag = index
-			slider.isContinuous = true
-			slider.setAccessibilityLabel(name)
-			slider.widthAnchor.constraint(equalToConstant: 430).isActive = true
-			let value = NSTextField(labelWithString: "")
-			value.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
-			value.alignment = .right
-			value.widthAnchor.constraint(equalToConstant: 58).isActive = true
-			let row = NSStackView(views: [label, slider, value])
-			row.spacing = 12
-			outer.addArrangedSubview(row)
-			sliders.append(slider)
-			values.append(value)
-		}
-		for policy in TrinityFrameRate.allCases { frameRate.addItem(withTitle: policy.title) }
-		frameRate.target = self
-		frameRate.action = #selector(frameRateChanged)
-		let frameRateTitle = String(localized: .optionsFrameRate)
-		frameRate.setAccessibilityLabel(frameRateTitle)
-		outer.addArrangedSubview(NSStackView(views: [NSTextField(labelWithString: frameRateTitle), frameRate]))
+		outer.addArrangedSubview(settings)
 		let reset = NSButton(title: String(localized: .optionsRestoreDefaults), target: self, action: #selector(restoreDefaults))
 		let cancel = NSButton(title: String(localized: .optionsCancel), target: self, action: #selector(cancel))
 		cancel.keyEquivalent = "\u{1b}"
@@ -111,34 +81,11 @@ final class TrinityOptionsController: NSWindowController {
 		buttons.widthAnchor.constraint(equalTo: preview.widthAnchor).isActive = true
 	}
 
-	/// Shows `draft` in every control and the preview.
-	private func refreshControls() {
-		for (index, parameter) in TrinityParameter.all.enumerated() {
-			let number = draft[keyPath: parameter.keyPath]
-			sliders[index].doubleValue = number
-			values[index].stringValue = number.formatted(.number.precision(.fractionLength(parameter.decimals)))
-		}
-		frameRate.selectItem(at: draft.frameRate.rawValue)
-		preview.configuration = draft
-	}
-
-	/// Stores a slider's value in the draft, rounding whole-number parameters.
-	@objc private func sliderChanged(_ sender: NSSlider) {
-		let parameter = TrinityParameter.all[sender.tag]
-		draft[keyPath: parameter.keyPath] = parameter.decimals == 0 ? sender.doubleValue.rounded() : sender.doubleValue
-		refreshControls()
-	}
-
-	/// Stores the selected frame-rate policy in the draft.
-	@objc private func frameRateChanged() {
-		draft.frameRate = TrinityFrameRate(rawValue: frameRate.indexOfSelectedItem) ?? .display
-		preview.configuration = draft
-	}
-
 	/// Resets the draft, not the saved settings, to the defaults.
 	@objc private func restoreDefaults() {
 		draft = .defaults
-		refreshControls()
+		settings.configuration = draft
+		preview.configuration = draft
 	}
 
 	/// Closes the window with the validated draft.

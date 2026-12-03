@@ -191,3 +191,11 @@ If the Xcode MCP is configured, prefer its tools over generic alternatives when 
 - Log with `Logger` through `TrinityLog` (subsystem `fr.whine.Trinity`, categories `settings`, `rendering` and `diagnostics`), never `NSLog` or `print`. Mark interpolated error descriptions and identifiers `privacy: .public` so they are readable outside a debugger; never log user data.
 - The preview app's diagnostics overlay (⌘D, or `--diagnostics` for the unified log) reports requested/measured fps, render size, GPU time and skipped frames from `TrinityRenderer.Diagnostics`.
 - Installed-host investigations may need temporary instrumentation (for example, writing state files to the temporary directory). Add it only when asked, and remove it before delivering a build.
+
+## Build Output for Agents
+
+Build and test output is trimmed for LLM agents by `.agents/hooks/build-output.py`, so raw logs don't waste tokens. Claude Code applies it automatically through the `PreToolUse` hook in `.claude/settings.json`: `xcodebuild`, `swift build`/`swift test`, `cmake --build`, and `ctest` are rewritten to keep only errors, warnings, failing tests, and the result (through `xcsift` for Xcode and SwiftPM when it is installed). Agents without that hook pipe builds through it themselves:
+
+```bash
+set -o pipefail; <build command> 2>&1 | python3 .agents/hooks/build-output.py --filter
+```

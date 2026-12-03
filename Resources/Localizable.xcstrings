@@ -265,6 +265,18 @@
         }
       }
     },
+    "menuHideSettings" : {
+      "comment" : "View menu item that closes the preview window's settings drawer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide Settings"
+          }
+        }
+      }
+    },
     "menuMinimize" : {
       "comment" : "Window menu item that minimizes the key window.",
       "extractionState" : "manual",
@@ -273,18 +285,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Minimize"
-          }
-        }
-      }
-    },
-    "menuOptions" : {
-      "comment" : "Application menu item that opens the options sheet.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trinity Options…"
           }
         }
       }
@@ -321,6 +321,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show Diagnostics"
+          }
+        }
+      }
+    },
+    "menuShowSettings" : {
+      "comment" : "View menu item that opens the preview window's settings drawer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Settings"
           }
         }
       }
@@ -633,6 +645,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saving screenshot…"
+          }
+        }
+      }
+    },
+    "settingsDrawerTitle" : {
+      "comment" : "Accessibility label of the preview window's settings drawer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
           }
         }
       }

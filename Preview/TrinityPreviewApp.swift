@@ -2,8 +2,8 @@ import AppKit
 
 /// Standalone app for inspecting and debugging the renderer outside the screensaver host.
 ///
-/// It owns one resizable window whose content is a `TrinityMetalView`, a menu bar with options,
-/// diagnostics and full-screen commands, and the options sheet while it is open.
+/// It owns one resizable window splitting a `TrinityMetalView` and a collapsible settings drawer,
+/// and a menu bar with settings, diagnostics and full-screen commands.
 @main
 @MainActor
 final class TrinityPreviewApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation {
@@ -11,8 +11,16 @@ final class TrinityPreviewApp: NSObject, NSApplicationDelegate, NSWindowDelegate
 	private let window: NSWindow
 	/// The window's content view and the renderer under inspection.
 	private let metalView: TrinityMetalView
-	/// The open options sheet's controller; nil while no sheet is shown.
-	private var options: TrinityOptionsController?
+	/// Splits the window between the renderer and the settings drawer.
+	private let split = NSSplitViewController()
+	/// The settings drawer's split item, collapsed at launch.
+	private let drawerItem: NSSplitViewItem
+	/// View menu item toggling the drawer; its title reflects the drawer's state.
+	private let settingsItem = NSMenuItem(
+		title: String(localized: .menuShowSettings),
+		action: #selector(TrinityPreviewApp.toggleSettings),
+		keyEquivalent: "i"
+	)
 	/// Refreshes the diagnostics overlay once a second until the window closes.
 	private var diagnosticsTimer: Timer?
 	/// Performance overlay in the window's top-left corner; shown at launch.
@@ -49,6 +57,7 @@ final class TrinityPreviewApp: NSObject, NSApplicationDelegate, NSWindowDelegate
 			defer: false
 		)
 		metalView = TrinityMetalView(frame: NSRect(origin: .zero, size: window.contentLayoutRect.size))
+		drawerItem = NSSplitViewItem(inspectorWithViewController: TrinitySettingsDrawerController(metalView: metalView))
 		super.init()
 	}
 
@@ -63,8 +72,16 @@ final class TrinityPreviewApp: NSObject, NSApplicationDelegate, NSWindowDelegate
 		window.collectionBehavior = [.fullScreenPrimary]
 		window.delegate = self
 		window.isReleasedWhenClosed = false
-		metalView.autoresizingMask = [.width, .height]
-		window.contentView = metalView
+		let content = NSViewController()
+		content.view = metalView
+		let contentItem = NSSplitViewItem(viewController: content)
+		contentItem.minimumThickness = 320
+		drawerItem.minimumThickness = 260
+		drawerItem.maximumThickness = 400
+		drawerItem.isCollapsed = true
+		split.splitViewItems = [contentItem, drawerItem]
+		window.contentViewController = split
+		window.setContentSize(NSSize(width: 1280, height: 720))
 		diagnosticLabel.font = .monospacedSystemFont(ofSize: 12, weight: .medium)
 		diagnosticLabel.textColor = .white
 		diagnosticLabel.backgroundColor = NSColor.black.withAlphaComponent(0.8)
@@ -99,8 +116,6 @@ final class TrinityPreviewApp: NSObject, NSApplicationDelegate, NSWindowDelegate
 		let app = NSMenu()
 		app.addItem(withTitle: String(localized: .menuAbout), action: #selector(about), keyEquivalent: "")
 		app.addItem(.separator())
-		app.addItem(withTitle: String(localized: .menuOptions), action: #selector(openOptions), keyEquivalent: ",")
-		app.addItem(.separator())
 		app.addItem(withTitle: String(localized: .menuQuit), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 		appItem.submenu = app
 		main.addItem(appItem)
@@ -113,6 +128,8 @@ final class TrinityPreviewApp: NSObject, NSApplicationDelegate, NSWindowDelegate
 		let viewTitle = String(localized: .menuView)
 		let viewItem = NSMenuItem(title: viewTitle, action: nil, keyEquivalent: "")
 		let view = NSMenu(title: viewTitle)
+		settingsItem.keyEquivalentModifierMask = [.command, .option]
+		view.addItem(settingsItem)
 		view.addItem(diagnosticsItem)
 		let fullscreen = view.addItem(withTitle: String(localized: .menuEnterFullScreen), action: #selector(toggleFullScreen), keyEquivalent: "f")
 		fullscreen.keyEquivalentModifierMask = [.command, .control]
@@ -144,8 +161,18 @@ final class TrinityPreviewApp: NSObject, NSApplicationDelegate, NSWindowDelegate
 	/// Enters or exits full screen.
 	@objc private func toggleFullScreen() { window.toggleFullScreen(nil) }
 
-	/// Keeps the full-screen item's title in step with the window's state and disables unavailable captures.
+	/// Opens or closes the settings drawer, animated unless Reduce Motion is on.
+	@objc private func toggleSettings() {
+		let collapse = !drawerItem.isCollapsed
+		if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { drawerItem.isCollapsed = collapse }
+		else { drawerItem.animator().isCollapsed = collapse }
+	}
+
+	/// Keeps the drawer and full-screen items' titles in step with the window's state and disables unavailable captures.
 	func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+		if menuItem.action == #selector(toggleSettings) {
+			menuItem.title = String(localized: drawerItem.isCollapsed ? .menuShowSettings : .menuHideSettings)
+		}
 		if menuItem.action == #selector(toggleFullScreen) {
 			menuItem.title = String(localized: window.styleMask.contains(.fullScreen) ? .menuExitFullScreen : .menuEnterFullScreen)
 		}
@@ -175,21 +202,6 @@ final class TrinityPreviewApp: NSObject, NSApplicationDelegate, NSWindowDelegate
 				screenshotToast.show(String(localized: .screenshotSaveError(error.localizedDescription)), isError: true, dismissAfter: 10)
 			}
 		}
-	}
-
-	/// Opens the options sheet on the current configuration. Apply saves the result and applies it here.
-	@objc private func openOptions() {
-		guard options == nil else { return }
-
-		let controller = TrinityOptionsController(configuration: metalView.configuration) { [weak self] result in
-			if let result {
-				result.save()
-				self?.metalView.configuration = result
-			}
-			self?.options = nil
-		}
-		options = controller
-		if let sheet = controller.window { window.beginSheet(sheet) }
 	}
 
 	/// Shows or hides the performance overlay and updates the menu item's title.

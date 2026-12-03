@@ -254,7 +254,7 @@ final class TrinityRenderer {
 	}
 
 	/// Converts HSL (each component from 0 to 1) to RGB, matching the shaders' `hsl` function.
-	private static func hsl(_ hue: Double, _ saturation: Double, _ lightness: Double) -> SIMD3<Float> {
+	static func hsl(_ hue: Double, _ saturation: Double, _ lightness: Double) -> SIMD3<Float> {
 		func channel(_ offset: Double) -> Float {
 			let h = hue + offset
 			let k = (h - floor(h)) * 6
